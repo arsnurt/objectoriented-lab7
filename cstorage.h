@@ -14,6 +14,7 @@ class CStorageEvents : public QObject
 
 signals:
     void contentsChanged();
+    void selectionChanged();
 };
 
 template<class T>
@@ -76,6 +77,12 @@ public:
     void replaceItems(CStorage&& replacement)
     {
         items_ = std::move(replacement.items_);
+    }
+    void notifySelectionChanged()
+    {
+        if (events_) {
+            emit events_->selectionChanged();
+        }
     }
 
 private:

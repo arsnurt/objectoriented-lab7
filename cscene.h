@@ -41,15 +41,14 @@ public:
         if (extendSelection) {
             if (hit) {
                 hit->setSelected(!hit->isSelected());
+                shapes_.notifySelectionChanged();
             }
             return;
         }
 
-        for (std::size_t i = 0; i < shapes_.size(); ++i) {
-            auto& shape = shapes_.at(i);
-            shape->setSelected(shape.get() == hit);
-        }
+        selectById(hit ? hit->id() : 0);
     }
+
 
     void removeSelected()
     {
@@ -229,6 +228,24 @@ public:
     CStorageEvents& storageEvents()
     {
         return shapes_.events();
+    }
+
+    void selectById(quint64 id)
+    {
+        bool changed = false;
+
+        for (std::size_t i = 0; i < shapes_.size(); ++i) {
+            auto& shape = shapes_.at(i);
+            const bool selected = (shape->id() == id);
+            if (shape->isSelected() != selected) {
+                shape->setSelected(selected);
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            shapes_.notifySelectionChanged();
+        }
     }
 
 

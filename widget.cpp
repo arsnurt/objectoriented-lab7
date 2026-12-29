@@ -12,6 +12,10 @@
 #include <QTextStream>
 #include <QStandardItemModel>
 #include <QTreeView>
+#include <QVariant>
+#include <QItemSelectionModel>
+#include <QSet>
+
 
 #include "ceditorshapefactory.h"
 
@@ -27,14 +31,49 @@ Widget::~Widget() = default;
 
 void Widget::attachObjectTree(QTreeView& tree)
 {
+    objectTree_ = &tree;
     objectTreeModel_ = new QStandardItemModel(this);
     tree.setModel(objectTreeModel_);
     tree.setHeaderHidden(true);
     tree.setEditTriggers(QAbstractItemView::NoEditTriggers);
+    connect(&scene_.storageEvents(), &CStorageEvents::selectionChanged,
+            this, &Widget::syncTreeSelection);
     rebuildObjectTree();
     connect(&scene_.storageEvents(), &CStorageEvents::contentsChanged,
             this, &Widget::rebuildObjectTree);
+    connect(&tree, &QTreeView::clicked, this,
+            [this](const QModelIndex& index) {
+                const quint64 id = index.data(Qt::UserRole).toULongLong();
+                scene_.selectById(id);
+                update();
+            });
+}
 
+void Widget::syncTreeSelection()
+{
+    if (!objectTree_) {
+        return;
+    }
+
+    QSet<quint64> selectedIds;
+    for (std::size_t i = 0; i < scene_.size(); ++i) {
+        const CShape& shape = scene_.at(i);
+        if (shape.isSelected()) {
+            selectedIds.insert(shape.id());
+        }
+    }
+
+    QItemSelection matchingRows;
+    for (int row = 0; row < objectTreeModel_->rowCount(); ++row) {
+        const QModelIndex index = objectTreeModel_->index(row, 0);
+        const quint64 id = index.data(Qt::UserRole).toULongLong();
+        if (selectedIds.contains(id)) {
+            matchingRows.select(index, index);
+        }
+    }
+
+    objectTree_->selectionModel()->select(
+        matchingRows, QItemSelectionModel::ClearAndSelect);
 }
 
 void Widget::rebuildObjectTree()
@@ -57,7 +96,10 @@ void Widget::rebuildObjectTree()
             label = QStringLiteral("Группа");
         }
 
-        objectTreeModel_->appendRow(new QStandardItem(label));
+        auto* item = new QStandardItem(label);
+        item->setData(QVariant::fromValue(shape.id()), Qt::UserRole);
+        objectTreeModel_->appendRow(item);
+        syncTreeSelection();
     }
 }
 

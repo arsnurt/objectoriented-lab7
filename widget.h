@@ -39,6 +39,8 @@ private:
     void refreshCanvas();
     QStandardItemModel* objectTreeModel_ = nullptr;
     void rebuildObjectTree();
+    QTreeView* objectTree_ = nullptr;
+    void syncTreeSelection();
 
 
 

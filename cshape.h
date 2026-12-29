@@ -7,6 +7,7 @@
 #include <QPen>
 #include <QTextStream>
 #include <cmath>
+#include <QtGlobal>
 class QPointF;
 class CShapeFactory;
 class CShape
@@ -44,6 +45,11 @@ public:
     }
     virtual void save(QTextStream& out) const = 0;
     virtual bool load(QTextStream& in, const CShapeFactory& factory) = 0;
+    CShape(const CShape&) = delete;
+    CShape& operator=(const CShape&) = delete;
+
+    quint64 id() const { return id_; }
+
 
 protected:
     explicit CShape(const QRectF& bounds) : bounds_(bounds) {}
@@ -89,14 +95,12 @@ protected:
         return true;
     }
 
-
-
-
-
 private:
     bool selected_ = false;
     QRectF bounds_;
     QColor color_{Qt::red};
+    inline static quint64 nextId_ = 1;
+    const quint64 id_ = nextId_++;
 
 };
 
