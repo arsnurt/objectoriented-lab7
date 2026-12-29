@@ -5,6 +5,16 @@
 #include <cstddef>
 #include <utility>
 #include <vector>
+#include <QObject>
+#include <memory>
+
+class CStorageEvents : public QObject
+{
+    Q_OBJECT
+
+signals:
+    void contentsChanged();
+};
 
 template<class T>
 class CStorage
@@ -49,9 +59,25 @@ public:
             }
         }
     }
+    CStorageEvents& events()
+    {
+        if (!events_) {
+            events_ = std::make_unique<CStorageEvents>();
+        }
+        return *events_;
+    }
+
+    void notifyContentsChanged()
+    {
+        if (events_) {
+            emit events_->contentsChanged();
+        }
+    }
+
 
 private:
     std::vector<T> items_;
+    std::unique_ptr<CStorageEvents> events_;
 };
 
 #endif // CSTORAGE_H

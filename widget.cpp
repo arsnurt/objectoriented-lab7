@@ -10,6 +10,9 @@
 #include <QMessageBox>
 #include <QSaveFile>
 #include <QTextStream>
+#include <QStandardItemModel>
+#include <QTreeView>
+
 #include "ceditorshapefactory.h"
 
 Widget::Widget(QWidget* parent)
@@ -21,6 +24,39 @@ Widget::Widget(QWidget* parent)
 }
 
 Widget::~Widget() = default;
+
+void Widget::attachObjectTree(QTreeView& tree)
+{
+    objectTreeModel_ = new QStandardItemModel(this);
+    tree.setModel(objectTreeModel_);
+    tree.setHeaderHidden(true);
+    tree.setEditTriggers(QAbstractItemView::NoEditTriggers);
+    rebuildObjectTree();
+}
+
+void Widget::rebuildObjectTree()
+{
+    if (!objectTreeModel_) {
+        return;
+    }
+
+    objectTreeModel_->removeRows(0, objectTreeModel_->rowCount());
+
+    for (std::size_t i = 0; i < scene_.size(); ++i) {
+        const CShape& shape = scene_.at(i);
+        QString label = QStringLiteral("Фигура");
+
+        if (dynamic_cast<const CCircle*>(&shape)) {
+            label = QStringLiteral("Круг");
+        } else if (dynamic_cast<const CRectangle*>(&shape)) {
+            label = QStringLiteral("Прямоугольник");
+        } else if (dynamic_cast<const CGroup*>(&shape)) {
+            label = QStringLiteral("Группа");
+        }
+
+        objectTreeModel_->appendRow(new QStandardItem(label));
+    }
+}
 
 void Widget::mousePressEvent(QMouseEvent* event)
 {
@@ -102,6 +138,7 @@ void Widget::keyPressEvent(QKeyEvent* event)
 
 void Widget::refreshCanvas()
 {
+    rebuildObjectTree();
     setMinimumSize(scene_.minimumCanvasSize());
     update();
 }

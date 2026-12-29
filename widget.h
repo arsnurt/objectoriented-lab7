@@ -5,6 +5,8 @@
 #include "cscene.h"
 
 #include <memory>
+class QTreeView;
+class QStandardItemModel;
 
 class Widget : public QWidget
 {
@@ -20,6 +22,8 @@ public:
     void ungroupSelection();
     void saveScene();
     void openScene();
+    void attachObjectTree(QTreeView& tree);
+
 
     ~Widget() override;
 protected:
@@ -33,6 +37,9 @@ private:
     Tool tool_ = Tool::Select;
 
     void refreshCanvas();
+    QStandardItemModel* objectTreeModel_ = nullptr;
+    void rebuildObjectTree();
+
 
 
 };

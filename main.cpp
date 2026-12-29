@@ -8,6 +8,9 @@
 #include <QMenuBar>
 #include <QToolBar>
 #include <QKeySequence>
+#include <QDockWidget>
+#include <QTreeView>
+
 
 int main(int argc, char* argv[])
 {
@@ -19,6 +22,11 @@ int main(int argc, char* argv[])
 
     auto* canvas = new Widget;
     window.setCentralWidget(canvas);
+    auto* objectsDock = new QDockWidget(QStringLiteral("Объекты"), &window);
+    auto* objectsTree = new QTreeView(objectsDock);
+    objectsDock->setWidget(objectsTree);
+    window.addDockWidget(Qt::RightDockWidgetArea, objectsDock);
+    canvas->attachObjectTree(*objectsTree);
     auto* fileMenu = window.menuBar()->addMenu(QStringLiteral("Файл"));
 
     auto* openAction = fileMenu->addAction(QStringLiteral("Открыть…"));
