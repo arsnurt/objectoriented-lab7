@@ -23,6 +23,7 @@ public:
     {
         if (CShape::fitsInside(shape->bounds(), workspace)) {
             shapes_.add(std::move(shape));
+            shapes_.notifyContentsChanged();
         }
     }
 
@@ -52,10 +53,15 @@ public:
 
     void removeSelected()
     {
+        const auto oldSize = shapes_.size();
         shapes_.removeIf([](const auto& shape) {
             return shape->isSelected();
         });
+        if (shapes_.size() != oldSize) {
+            shapes_.notifyContentsChanged();
+        }
     }
+
 
     bool groupSelected()
     {
@@ -85,6 +91,7 @@ public:
 
         group->setSelected(true);
         shapes_.add(std::move(group));
+        shapes_.notifyContentsChanged();
         return true;
     }
 
@@ -113,7 +120,8 @@ public:
             changed = true;
         }
 
-        shapes_ = std::move(result);
+        shapes_.replaceItems(std::move(result));
+        shapes_.notifyContentsChanged();
         return changed;
     }
 
@@ -213,8 +221,14 @@ public:
             return false;
         }
 
-        shapes_ = std::move(loaded);
+        shapes_.replaceItems(std::move(loaded));
+        shapes_.notifyContentsChanged();
         return true;
+    }
+
+    CStorageEvents& storageEvents()
+    {
+        return shapes_.events();
     }
 
 

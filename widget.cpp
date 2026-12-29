@@ -32,6 +32,9 @@ void Widget::attachObjectTree(QTreeView& tree)
     tree.setHeaderHidden(true);
     tree.setEditTriggers(QAbstractItemView::NoEditTriggers);
     rebuildObjectTree();
+    connect(&scene_.storageEvents(), &CStorageEvents::contentsChanged,
+            this, &Widget::rebuildObjectTree);
+
 }
 
 void Widget::rebuildObjectTree()
@@ -138,7 +141,6 @@ void Widget::keyPressEvent(QKeyEvent* event)
 
 void Widget::refreshCanvas()
 {
-    rebuildObjectTree();
     setMinimumSize(scene_.minimumCanvasSize());
     update();
 }

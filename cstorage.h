@@ -73,7 +73,10 @@ public:
             emit events_->contentsChanged();
         }
     }
-
+    void replaceItems(CStorage&& replacement)
+    {
+        items_ = std::move(replacement.items_);
+    }
 
 private:
     std::vector<T> items_;
