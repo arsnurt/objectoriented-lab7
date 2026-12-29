@@ -1,0 +1,39 @@
+#ifndef WIDGET_H
+#define WIDGET_H
+
+#include <QWidget>
+#include "cscene.h"
+
+#include <memory>
+
+class Widget : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit Widget(QWidget *parent = nullptr);
+    enum class Tool { Select, Circle, Rectangle };
+
+    void setTool(Tool tool) { tool_ = tool; }
+    void chooseColor();
+    void groupSelection();
+    void ungroupSelection();
+    void saveScene();
+    void openScene();
+
+    ~Widget() override;
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+
+
+private:
+    CScene scene_;
+    Tool tool_ = Tool::Select;
+
+    void refreshCanvas();
+
+
+};
+#endif // WIDGET_H
