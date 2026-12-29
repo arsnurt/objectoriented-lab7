@@ -235,12 +235,7 @@ public:
         bool changed = false;
 
         for (std::size_t i = 0; i < shapes_.size(); ++i) {
-            auto& shape = shapes_.at(i);
-            const bool selected = (shape->id() == id);
-            if (shape->isSelected() != selected) {
-                shape->setSelected(selected);
-                changed = true;
-            }
+            selectInSubtree(*shapes_.at(i), id, changed);
         }
 
         if (changed) {
@@ -297,6 +292,22 @@ private:
         }
         return nullptr;
     }
+
+    static void selectInSubtree(CShape& shape, quint64 id, bool& changed)
+    {
+        const bool selected = (shape.id() == id);
+        if (shape.isSelected() != selected) {
+            shape.setSelected(selected);
+            changed = true;
+        }
+
+        if (auto* group = dynamic_cast<CGroup*>(&shape)) {
+            for (std::size_t i = 0; i < group->childCount(); ++i) {
+                selectInSubtree(group->childAt(i), id, changed);
+            }
+        }
+    }
+
 
     CStorage<std::unique_ptr<CShape>> shapes_;
 };

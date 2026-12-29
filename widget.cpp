@@ -18,6 +18,64 @@
 
 
 #include "ceditorshapefactory.h"
+namespace {
+
+QStandardItem* makeObjectItem(const CShape& shape)
+{
+    const auto* group = dynamic_cast<const CGroup*>(&shape);
+    QString label = QStringLiteral("Фигура");
+
+    if (group) {
+        label = QStringLiteral("Группа");
+    } else if (dynamic_cast<const CCircle*>(&shape)) {
+        label = QStringLiteral("Круг");
+    } else if (dynamic_cast<const CRectangle*>(&shape)) {
+        label = QStringLiteral("Прямоугольник");
+    }
+
+    auto* item = new QStandardItem(label);
+    item->setData(QVariant::fromValue(shape.id()), Qt::UserRole);
+
+    if (group) {
+        for (std::size_t i = 0; i < group->childCount(); ++i) {
+            item->appendRow(makeObjectItem(group->childAt(i)));
+        }
+    }
+
+    return item;
+}
+
+void collectSelectedIds(const CShape& shape, QSet<quint64>& ids)
+{
+    if (shape.isSelected()) {
+        ids.insert(shape.id());
+    }
+
+    if (const auto* group = dynamic_cast<const CGroup*>(&shape)) {
+        for (std::size_t i = 0; i < group->childCount(); ++i) {
+            collectSelectedIds(group->childAt(i), ids);
+        }
+    }
+}
+
+void collectMatchingRows(const QStandardItem& parent,
+                         const QSet<quint64>& ids,
+                         QItemSelection& selection)
+{
+    for (int i = 0; i < parent.rowCount(); ++i) {
+        const auto* item = parent.child(i);
+        if (!item) {
+            continue;
+        }
+
+        if (ids.contains(item->data(Qt::UserRole).toULongLong())) {
+            selection.select(item->index(), item->index());
+        }
+        collectMatchingRows(*item, ids, selection);
+    }
+}
+
+}
 
 Widget::Widget(QWidget* parent)
     : QWidget(parent)
@@ -57,20 +115,13 @@ void Widget::syncTreeSelection()
 
     QSet<quint64> selectedIds;
     for (std::size_t i = 0; i < scene_.size(); ++i) {
-        const CShape& shape = scene_.at(i);
-        if (shape.isSelected()) {
-            selectedIds.insert(shape.id());
-        }
+        collectSelectedIds(scene_.at(i), selectedIds);
     }
 
     QItemSelection matchingRows;
-    for (int row = 0; row < objectTreeModel_->rowCount(); ++row) {
-        const QModelIndex index = objectTreeModel_->index(row, 0);
-        const quint64 id = index.data(Qt::UserRole).toULongLong();
-        if (selectedIds.contains(id)) {
-            matchingRows.select(index, index);
-        }
-    }
+    collectMatchingRows(*objectTreeModel_->invisibleRootItem(),
+                        selectedIds, matchingRows);
+
 
     objectTree_->selectionModel()->select(
         matchingRows, QItemSelectionModel::ClearAndSelect);
@@ -85,22 +136,9 @@ void Widget::rebuildObjectTree()
     objectTreeModel_->removeRows(0, objectTreeModel_->rowCount());
 
     for (std::size_t i = 0; i < scene_.size(); ++i) {
-        const CShape& shape = scene_.at(i);
-        QString label = QStringLiteral("Фигура");
-
-        if (dynamic_cast<const CCircle*>(&shape)) {
-            label = QStringLiteral("Круг");
-        } else if (dynamic_cast<const CRectangle*>(&shape)) {
-            label = QStringLiteral("Прямоугольник");
-        } else if (dynamic_cast<const CGroup*>(&shape)) {
-            label = QStringLiteral("Группа");
-        }
-
-        auto* item = new QStandardItem(label);
-        item->setData(QVariant::fromValue(shape.id()), Qt::UserRole);
-        objectTreeModel_->appendRow(item);
-        syncTreeSelection();
+        objectTreeModel_->appendRow(makeObjectItem(scene_.at(i)));
     }
+    syncTreeSelection();
 }
 
 void Widget::mousePressEvent(QMouseEvent* event)

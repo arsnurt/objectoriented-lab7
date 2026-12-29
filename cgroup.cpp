@@ -16,7 +16,8 @@ void CGroup::addChild(std::unique_ptr<CShape> child)
 void CGroup::draw(QPainter& painter, bool highlighted) const
 {
     for (std::size_t i = 0; i < children_.size(); ++i) {
-        children_.at(i)->draw(painter, highlighted);
+        const auto& child = children_.at(i);
+        child->draw(painter, highlighted || child->isSelected());
     }
 }
 

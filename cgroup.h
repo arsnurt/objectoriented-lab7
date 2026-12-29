@@ -23,6 +23,10 @@ public:
     void setColor(const QColor& color) override;
     void save(QTextStream& out) const override;
     bool load(QTextStream& in, const CShapeFactory& factory) override;
+    std::size_t childCount() const { return children_.size(); }
+    const CShape& childAt(std::size_t i) const { return *children_.at(i); }
+    CShape& childAt(std::size_t i) { return *children_.at(i); }
+
 
 
 private:
