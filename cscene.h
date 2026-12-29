@@ -6,6 +6,7 @@
 #include "cstorage.h"
 #include "cgroup.h"
 #include "cshapefactory.h"
+#include "carrow.h"
 
 #include <cstddef>
 #include <memory>
@@ -243,6 +244,40 @@ public:
         }
     }
 
+    const CShape* findById(quint64 id) const
+    {
+        for (std::size_t i = 0; i < size(); ++i) {
+            if (const auto* found = findInSubtree(at(i), id)) {
+                return found;
+            }
+        }
+
+        return nullptr;
+    }
+    quint64 shapeIdAt(const QPointF& point)
+    {
+        const CShape* hit = findTopmost(point);
+        return hit ? hit->id() : 0;
+    }
+
+    bool addArrow(quint64 source, quint64 target)
+    {
+        if (source == target || !findById(source) || !findById(target)) {
+            return false;
+        }
+
+        for (std::size_t i = 0; i < arrows_.size(); ++i) {
+            const CArrow& arrow = arrows_.at(i);
+            if (arrow.sourceId == source && arrow.targetId == target) {
+                return false;
+            }
+        }
+
+        arrows_.add(CArrow{source, target});
+        return true;
+    }
+    std::size_t arrowCount() const { return arrows_.size(); }
+    const CArrow& arrowAt(std::size_t i) const { return arrows_.at(i); }
 
 
 private:
@@ -308,8 +343,26 @@ private:
         }
     }
 
+    static const CShape* findInSubtree(const CShape& shape, quint64 id)
+    {
+        if (shape.id() == id) {
+            return &shape;
+        }
+
+        if (const auto* group = dynamic_cast<const CGroup*>(&shape)) {
+            for (std::size_t i = 0; i < group->childCount(); ++i) {
+                if (const auto* found = findInSubtree(group->childAt(i), id)) {
+                    return found;
+                }
+            }
+        }
+
+        return nullptr;
+    }
 
     CStorage<std::unique_ptr<CShape>> shapes_;
+    CStorage<CArrow> arrows_;
+
 };
 
 #endif // CSCENE_H

@@ -14,9 +14,15 @@ class Widget : public QWidget
 
 public:
     explicit Widget(QWidget *parent = nullptr);
-    enum class Tool { Select, Circle, Rectangle };
+    enum class Tool { Select, Circle, Rectangle, Arrow };
 
-    void setTool(Tool tool) { tool_ = tool; }
+    void setTool(Tool tool)
+    {
+        tool_ = tool;
+        arrowSourceId_ = 0;
+        update();
+    }
+
     void chooseColor();
     void groupSelection();
     void ungroupSelection();
@@ -41,8 +47,6 @@ private:
     void rebuildObjectTree();
     QTreeView* objectTree_ = nullptr;
     void syncTreeSelection();
-
-
-
+    quint64 arrowSourceId_ = 0;
 };
 #endif // WIDGET_H

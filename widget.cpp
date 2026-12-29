@@ -15,7 +15,7 @@
 #include <QVariant>
 #include <QItemSelectionModel>
 #include <QSet>
-
+#include <QLineF>
 
 #include "ceditorshapefactory.h"
 namespace {
@@ -156,6 +156,17 @@ void Widget::mousePressEvent(QMouseEvent* event)
         scene_.selectAt(click, extend);
     } else if (tool_ == Tool::Circle) {
         scene_.add(std::make_unique<CCircle>(click, 30.0), workspace);
+    } else if (tool_ == Tool::Arrow) {
+        const quint64 id = scene_.shapeIdAt(click);
+
+        if (id == 0) {
+            arrowSourceId_ = 0;
+        } else if (arrowSourceId_ == 0) {
+            arrowSourceId_ = id;
+        } else {
+            scene_.addArrow(arrowSourceId_, id);
+            arrowSourceId_ = 0;
+        }
     } else {
         scene_.add(std::make_unique<CRectangle>(click, 90.0, 50.0), workspace);
     }
@@ -172,6 +183,36 @@ void Widget::paintEvent(QPaintEvent*)
         const CShape& shape = scene_.at(i);
         shape.draw(painter, shape.isSelected());
     }
+
+    QPen arrowPen(Qt::darkBlue);
+    arrowPen.setWidth(2);
+    painter.setPen(arrowPen);
+
+    for (std::size_t i = 0; i < scene_.arrowCount(); ++i) {
+        const CArrow& arrow = scene_.arrowAt(i);
+        const auto* source = scene_.findById(arrow.sourceId);
+        const auto* target = scene_.findById(arrow.targetId);
+        if (!source || !target) {
+            continue;
+        }
+
+        const QPointF from = source->bounds().center();
+        const QPointF to = target->bounds().center();
+        const qreal length = QLineF(from, to).length();
+        if (length < 1.0) {
+            continue;
+        }
+
+        const QPointF back = (from - to) / length;
+        const QPointF side(-back.y(), back.x());
+        const qreal head = qMin(qreal(12), length / 2);
+        const QPointF base = to + back * head;
+
+        painter.drawLine(from, to);
+        painter.drawLine(to, base + side * (head / 2));
+        painter.drawLine(to, base - side * (head / 2));
+    }
+
 }
 
 void Widget::keyPressEvent(QKeyEvent* event)

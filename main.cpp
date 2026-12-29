@@ -57,6 +57,7 @@ int main(int argc, char* argv[])
     addTool(QStringLiteral("Выбор"), Widget::Tool::Select)->setChecked(true);
     addTool(QStringLiteral("Круг"), Widget::Tool::Circle);
     addTool(QStringLiteral("Прямоугольник"), Widget::Tool::Rectangle);
+    addTool(QStringLiteral("Стрелка"), Widget::Tool::Arrow);
     auto* editMenu = window.menuBar()->addMenu(QStringLiteral("Правка"));
     auto* colorAction = editMenu->addAction(QStringLiteral("Цвет выделенных…"));
     colorAction->setShortcut(QKeySequence(Qt::Key_C));
