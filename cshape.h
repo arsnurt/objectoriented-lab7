@@ -8,8 +8,20 @@
 #include <QTextStream>
 #include <cmath>
 #include <QtGlobal>
+#include <QList>
+#include <QObject>
+
+
 class QPointF;
 class CShapeFactory;
+class CShapeMoveEvents : public QObject
+{
+    Q_OBJECT
+
+signals:
+    void moveRequested(QList<quint64>& pending);
+};
+
 class CShape
 {
 public:
@@ -49,6 +61,13 @@ public:
     CShape& operator=(const CShape&) = delete;
 
     quint64 id() const { return id_; }
+    const CShapeMoveEvents& moveEvents() const { return moveEvents_; }
+
+    void publishMoveRequest(QList<quint64>& pending)
+    {
+        emit moveEvents_.moveRequested(pending);
+    }
+
 
 
 protected:
@@ -101,6 +120,7 @@ private:
     QColor color_{Qt::red};
     inline static quint64 nextId_ = 1;
     const quint64 id_ = nextId_++;
+    CShapeMoveEvents moveEvents_;
 
 };
 

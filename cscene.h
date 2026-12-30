@@ -16,6 +16,8 @@
 #include <algorithm>
 #include <QLocale>
 #include <limits>
+#include <QList>
+#include <QSet>
 
 class CScene
 {
@@ -162,9 +164,27 @@ public:
 
     bool moveSelected(const QPointF& delta, const QRectF& workspace)
     {
-        return changeSelectedBounds(workspace, [&](const QRectF& bounds) {
-            return bounds.translated(delta);
-        });
+        QList<quint64> pending;
+        for (std::size_t i = 0; i < size(); ++i) {
+            collectSelectedForMove(at(i), pending);
+        }
+
+        const auto targets = collectMoveTargets(std::move(pending));
+        constexpr qreal minimumExtent = 8.0;
+
+        for (const CShape* shape : targets) {
+            const QRectF next = shape->bounds().translated(delta);
+            if (!CShape::fitsInside(next, workspace)
+                || !shape->meetsMinimumSize(next, minimumExtent)) {
+                return false;
+            }
+        }
+
+        for (CShape* shape : targets) {
+            shape->setBounds(shape->bounds().translated(delta));
+        }
+
+        return !targets.isEmpty();
     }
 
     bool scaleSelected(qreal factor, const QRectF& workspace)
@@ -254,6 +274,12 @@ public:
 
         return nullptr;
     }
+
+    CShape* findById(quint64 id)
+    {
+        return const_cast<CShape*>(std::as_const(*this).findById(id));
+    }
+
     quint64 shapeIdAt(const QPointF& point)
     {
         const CShape* hit = findTopmost(point);
@@ -262,7 +288,10 @@ public:
 
     bool addArrow(quint64 source, quint64 target)
     {
-        if (source == target || !findById(source) || !findById(target)) {
+        const auto* sourceShape = findById(source);
+        const auto* targetShape = findById(target);
+
+        if (source == target || !sourceShape || !targetShape) {
             return false;
         }
 
@@ -273,7 +302,17 @@ public:
             }
         }
 
-        arrows_.add(CArrow{source, target});
+        const CArrow arrow{source, target};
+        arrows_.add(arrow);
+
+        QObject::connect(&sourceShape->moveEvents(),
+                         &CShapeMoveEvents::moveRequested,
+                         &targetShape->moveEvents(),
+                         [arrow](QList<quint64>& pending) {
+                             arrow.onMoveRequested(pending);
+                         },
+                         Qt::DirectConnection);
+
         return true;
     }
     std::size_t arrowCount() const { return arrows_.size(); }
@@ -359,6 +398,51 @@ private:
 
         return nullptr;
     }
+
+    QList<CShape*> collectMoveTargets(QList<quint64> pending)
+    {
+        QSet<quint64> seen;
+        QList<CShape*> targets;
+
+        for (qsizetype i = 0; i < pending.size(); ++i) {
+            const quint64 id = pending.at(i);
+            if (seen.contains(id)) {
+                continue;
+            }
+            seen.insert(id);
+
+            if (auto* shape = findById(id)) {
+                if (const auto* group = dynamic_cast<const CGroup*>(shape)) {
+                    for (std::size_t i = 0; i < group->childCount(); ++i) {
+                        pending.append(group->childAt(i).id());
+                    }
+                } else {
+                    targets.append(shape);
+                }
+
+                shape->publishMoveRequest(pending);
+            }
+
+        }
+
+        return targets;
+    }
+
+    static void collectSelectedForMove(const CShape& shape,
+                                       QList<quint64>& pending)
+    {
+        if (shape.isSelected()) {
+            pending.append(shape.id());
+            return;
+        }
+
+        if (const auto* group = dynamic_cast<const CGroup*>(&shape)) {
+            for (std::size_t i = 0; i < group->childCount(); ++i) {
+                collectSelectedForMove(group->childAt(i), pending);
+            }
+        }
+    }
+
 
     CStorage<std::unique_ptr<CShape>> shapes_;
     CStorage<CArrow> arrows_;
