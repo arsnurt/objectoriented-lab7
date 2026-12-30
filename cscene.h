@@ -18,6 +18,7 @@
 #include <limits>
 #include <QList>
 #include <QSet>
+#include <QHash>
 
 class CScene
 {
@@ -60,6 +61,7 @@ public:
             return shape->isSelected();
         });
         if (shapes_.size() != oldSize) {
+            pruneArrowsWithoutEndpoints();
             shapes_.notifyContentsChanged();
         }
     }
@@ -123,7 +125,11 @@ public:
         }
 
         shapes_.replaceItems(std::move(result));
-        shapes_.notifyContentsChanged();
+        if (changed)
+        {
+            pruneArrowsWithoutEndpoints();
+            shapes_.notifyContentsChanged();
+        }
         return changed;
     }
 
@@ -203,11 +209,21 @@ public:
         out.setLocale(QLocale::c());
         out.setRealNumberPrecision(std::numeric_limits<qreal>::max_digits10);
 
-        out << "scene 1\n" << static_cast<qulonglong>(size()) << '\n';
+        out << "scene 2\n" << static_cast<qulonglong>(size()) << '\n';
 
+        QList<quint64> fileIds;
         for (std::size_t i = 0; i < size(); ++i) {
             at(i).save(out);
+            collectFileOrder(at(i), fileIds);
         }
+
+        out << "arrows " << static_cast<qulonglong>(arrows_.size()) << '\n';
+        for (std::size_t i = 0; i < arrows_.size(); ++i) {
+            const CArrow& arrow = arrows_.at(i);
+            out << fileIds.indexOf(arrow.sourceId) << ' '
+                << fileIds.indexOf(arrow.targetId) << '\n';
+        }
+
     }
     bool load(QTextStream& in,
               const CShapeFactory& factory,
@@ -222,7 +238,7 @@ public:
 
         if (in.status() != QTextStream::Ok
             || signature != QStringLiteral("scene")
-            || version != 1
+            || (version != 1 && version != 2)
             || count < 0) {
             return false;
         }
@@ -235,6 +251,17 @@ public:
             }
             loaded.add(std::move(shape));
         }
+        QList<CArrow> restoredArrows;
+        if (version == 2) {
+            QList<quint64> fileIds;
+            for (std::size_t i = 0; i < loaded.size(); ++i) {
+                collectFileOrder(*loaded.at(i), fileIds);
+            }
+
+            if (!readFileArrows(in, fileIds, restoredArrows)) {
+                return false;
+            }
+        }
 
         in.skipWhiteSpace();
         if (!in.atEnd()) {
@@ -242,6 +269,12 @@ public:
         }
 
         shapes_.replaceItems(std::move(loaded));
+        arrows_.replaceItems(CStorage<CArrow>{});
+
+        for (const CArrow& arrow : restoredArrows) {
+            addArrow(arrow.sourceId, arrow.targetId);
+        }
+
         shapes_.notifyContentsChanged();
         return true;
     }
@@ -441,6 +474,61 @@ private:
                 collectSelectedForMove(group->childAt(i), pending);
             }
         }
+    }
+    void pruneArrowsWithoutEndpoints()
+    {
+        arrows_.removeIf([this](const CArrow& arrow) {
+            return !findById(arrow.sourceId) || !findById(arrow.targetId);
+        });
+    }
+
+    static void collectFileOrder(const CShape& shape, QList<quint64>& ids)
+    {
+        ids.append(shape.id());
+
+        if (const auto* group = dynamic_cast<const CGroup*>(&shape)) {
+            for (std::size_t i = 0; i < group->childCount(); ++i) {
+                collectFileOrder(group->childAt(i), ids);
+            }
+        }
+    }
+
+    static bool readFileArrows(QTextStream& in,
+                               const QList<quint64>& fileIds,
+                               QList<CArrow>& restored)
+    {
+        QString tag;
+        qlonglong count = 0;
+        in >> tag >> count;
+        if (in.status() != QTextStream::Ok
+            || tag != QStringLiteral("arrows") || count < 0) {
+            return false;
+        }
+
+        QHash<quint64, QSet<quint64>> seenTargets;
+        for (qlonglong i = 0; i < count; ++i) {
+            qlonglong from = 0;
+            qlonglong to = 0;
+            in >> from >> to;
+
+            if (in.status() != QTextStream::Ok
+                || from < 0 || from >= fileIds.size()
+                || to < 0 || to >= fileIds.size()
+                || from == to) {
+                return false;
+            }
+
+            const quint64 source = fileIds.at(from);
+            const quint64 target = fileIds.at(to);
+            auto& targets = seenTargets[source];
+            if (targets.contains(target)) {
+                return false;
+            }
+            targets.insert(target);
+            restored.append(CArrow{source, target});
+        }
+
+        return true;
     }
 
 
